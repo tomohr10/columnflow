@@ -689,8 +689,10 @@ class DatacardWriter(object):
                             h_up = h_nom.copy() * f_up
                         else:
                             # just extract the shapes
-                            h_down = sum_hists((param_obj.name, "down"), "nominal") * scale
-                            h_up = sum_hists((param_obj.name, "up"), "nominal") * scale
+                            # h_down = sum_hists((param_obj.name, "down"), "nominal") * scale
+                            # h_up = sum_hists((param_obj.name, "up"), "nominal") * scale
+                            h_down = get_hist_sum((param_obj.name, "down"), "nominal") * scale
+                            h_up = get_hist_sum((param_obj.name, "up"), "nominal") * scale
                             # just extract the shapes from the inputs
                             h_down = load(down_name, (param_obj.name, "down"), "nominal", scale=scale)
                             h_up = load(up_name, (param_obj.name, "up"), "nominal", scale=scale)

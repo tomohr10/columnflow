@@ -7,6 +7,7 @@ Producers for btag scale factor weights.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from collections import OrderedDict
 
 import law
 
@@ -17,6 +18,7 @@ from columnflow.types import Any
 
 np = maybe_import("numpy")
 ak = maybe_import("awkward")
+correctionlib = maybe_import("correctionlib")
 
 
 logger = law.logger.get_logger(__name__)
@@ -272,6 +274,12 @@ def btag_weights(
             shift_inst.direction,
             f"{self.weight_name}_jec_{self.jec_source}_{shift_inst.direction}",
         )
+        # as fail-safe, also produce the nominal weight column when a jec shift is requested, in case it is needed for plotting
+        events = set_ak_column(
+            events,
+            self.weight_name,
+            events[f"{self.weight_name}_jec_{self.jec_source}_{shift_inst.direction}"]
+        )
     else:
         # any other shift, just produce the nominal weight
         events = add_weight("central", None, self.weight_name)
@@ -300,10 +308,15 @@ def btag_weights_post_init(self: Producer, task: law.Task, **kwargs) -> None:
     self.uses.add(f"Jet.{self.btag_config.discriminator}")
 
     # to handle this efficiently in one spot, store jec information
-    self.jec_source = shift_inst.x.jec_source if shift_inst.has_tag("jec") else None
-    btag_sf_jec_source = "" if self.jec_source == "Total" else self.jec_source
+    # self.jec_source = shift_inst.x.jec_source if shift_inst.has_tag("jec") else None
+    _jec_source = shift_inst.source.split("jes")[-1]  # if shift_inst.has_tag("jec") else None
+    if _jec_source:
+        if "Regrouped" in _jec_source:
+            # for regrouped sources, the naming is a bit different, so we need to extract the source name differently
+            _jec_source = _jec_source.split("Regrouped_")[-1]
+    self.jec_source = _jec_source if shift_inst.has_tag("jec") else None
     self.shift_is_known_jec_source = (
-        self.jec_source and btag_sf_jec_source in self.btag_config.jec_sources
+        self.jec_source and self.jec_source in self.btag_config.jec_sources
     )
 
     # names of method-intrinsic uncertainties, mapped to how they are namend in produced columns
@@ -328,6 +341,7 @@ def btag_weights_post_init(self: Producer, task: law.Task, **kwargs) -> None:
     elif self.shift_is_known_jec_source:
         # jec varied column
         self.produces.add(f"{self.weight_name}_jec_{self.jec_source}_{shift_inst.direction}")
+        self.produces.add(self.weight_name)  # also produce the nominal weight for convenience when a jec shift is requested, in case it is needed for plotting
     else:
         # only the nominal column
         self.produces.add(self.weight_name)
@@ -356,6 +370,13 @@ def btag_weights_setup(
     reader_targets: law.util.InsertableDict,
     **kwargs,
 ) -> None:
-    # load the btag sf corrector
-    btag_file = self.get_btag_file(reqs["external_files"].files)
-    self.btag_sf_corrector = load_correction_set(btag_file)[self.btag_config.correction_set]
+    # # load the btag sf corrector
+    # btag_file = self.get_btag_file(reqs["external_files"].files)
+    # self.btag_sf_corrector = load_correction_set(btag_file)[self.btag_config.correction_set]
+    bundle = reqs["external_files"]
+
+    correction_set_btag_wp_corr = correctionlib.CorrectionSet.from_string(
+        self.get_btag_file(bundle.files).load(formatter="gzip").decode("utf-8"),
+    )
+
+    self.btag_sf_corrector = correction_set_btag_wp_corr[f"{self.btag_config.correction_set}_shape"]

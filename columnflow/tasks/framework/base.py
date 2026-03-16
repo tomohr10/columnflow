@@ -1769,9 +1769,13 @@ class DatasetTask(ShiftTask):
 
         if (dataset_inst := params.get("dataset_inst")):
             if dataset_inst.is_data:
-                # clear all shifts for data
-                shifts.local.clear()
-                shifts.upstream.clear()
+                # clear all shifts for data unless they are known shifts
+                if hasattr(dataset_inst.x, "known_shifts"):
+                    shifts.local = set(dataset_inst.x.known_shifts & shifts.local)
+                    shifts.upstream = set(dataset_inst.x.known_shifts & shifts.upstream)
+                else:
+                    shifts.local.clear()
+                    shifts.upstream.clear()
             else:
                 # extend with dataset variations for mc
                 shifts.upstream |= set(dataset_inst.info.keys())

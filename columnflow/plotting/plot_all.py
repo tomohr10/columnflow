@@ -419,6 +419,7 @@ def plot_all(
 
     # some default ylim settings based on yscale
     log_y = style_config.get("ax_cfg", {}).get("yscale", "linear") == "log"
+    whitespace_fraction = style_config.get("whitespace_fraction", whitespace_fraction)
 
     ax_ymin = ax.get_ylim()[1] / 10**magnitudes if log_y else 0.0000001
     ax_ymax = get_position(ax_ymin, ax.get_ylim()[1], factor=1 / (1 - whitespace_fraction), logscale=log_y)
